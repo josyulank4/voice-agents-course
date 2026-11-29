@@ -70,6 +70,34 @@ check("engineered gap < legacy gap, containment higher",
 check("rubric deterministic",
       v.score(v.ENGINEERED, v.CASES) == v.score(v.ENGINEERED, v.CASES))
 
+# --- Lesson 7: voicegap -------------------------------------------------
+from lesson7.voicegap import ABLATIONS as _ABL
+
+# 12. Through-line pinned exactly: legacy 0.135 / 0 of 12 / 2400 ms.
+check("L7 legacy measured",
+      (legacy["containment"], legacy["escalations_routed"],
+       legacy["mean_gap_ms"]) == (0.135, 0, 2400), str(legacy))
+
+# 13. Through-line pinned exactly: engineered 1.000 / 12 of 12 / 750 ms.
+check("L7 engineered measured",
+      (eng["containment"], eng["escalations_routed"],
+       eng["mean_gap_ms"]) == (1.0, 12, 750), str(eng))
+
+# 14. No single trait closes the gap: the best ablation stays under 0.5
+# containment while the full configuration reaches 1.0.
+_abl_scores = [v.score(cfg, v.GOLDEN) for _, cfg in _ABL]
+check("L7 no single trait closes the gap",
+      max(s["containment"] for s in _abl_scores) == 0.404
+      and eng["containment"] == 1.0,
+      str([s["containment"] for s in _abl_scores]))
+
+# 15. Disclosure is invisible to the rubric: its ablation equals legacy
+# on all three numbers (it is carried by law and trust, not metrics).
+_disc = v.score(_ABL[3][1], v.GOLDEN)
+check("L7 disclosure invisible to the rubric",
+      (_disc["containment"], _disc["escalations_routed"],
+       _disc["mean_gap_ms"]) == (0.135, 0, 2400), str(_disc))
+
 failed = [c for c in checks if not c[1]]
 for name, ok, detail in checks:
     print("%s %s %s" % ("PASS" if ok else "FAIL", name, ("— " + detail) if detail else ""))
