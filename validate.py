@@ -164,6 +164,40 @@ check("L15 escalation signals are the first casualty",
       _plain_rows["car"]["esc"], _hard_rows["car"]["kept"],
       _hard_rows["car"]["esc"]))
 
+# --- Lesson 19: turnlab turn-taking simulation ---
+from lesson19.turnlab import simulate as _sim, caller_events as _ev
+
+_rig = _sim("rigid", v.GOLDEN)
+_ada = _sim("adaptive", v.GOLDEN)
+
+# 24. The simulation covers every golden caller turn exactly once.
+check("L19 simulation covers the golden turns",
+      _rig["turns"] == sum(c["turns"] for c in v.GOLDEN) == 322
+      and _ada["turns"] == 322, "turns %d" % _rig["turns"])
+
+# 25. The rigid statue's measured harm: 79 amputations, 25 talked-over
+# bids, zero false stops (it never stops at all).
+check("L19 rigid policy measured harm",
+      _rig["amputations"] == 79 and _rig["talked_over"] == 25
+      and _rig["false_stops"] == 0 and _rig["harm"] == 104,
+      "amp %d talked %d harm %d" % (_rig["amputations"],
+                                    _rig["talked_over"], _rig["harm"]))
+
+# 26. The adaptive protocol talks over nothing and cuts total harm to
+# roughly a third of rigid, at half the dead air.
+check("L19 adaptive protocol cuts harm",
+      _ada["talked_over"] == 0 and _ada["harm"] == 34
+      and _ada["harm"] < _rig["harm"] / 2
+      and _ada["dead_air_s"] < _rig["dead_air_s"],
+      "harm %d vs %d, dead air %.1f vs %.1f" % (_ada["harm"],
+      _rig["harm"], _ada["dead_air_s"], _rig["dead_air_s"]))
+
+# 27. Adaptive is priced, not perfect: some over-budget thinkers are
+# still amputated and some backchannels are still misread.
+check("L19 adaptive harm is priced, not zero",
+      _ada["amputations"] == 19 and _ada["false_stops"] == 15,
+      "amp %d false %d" % (_ada["amputations"], _ada["false_stops"]))
+
 failed = [c for c in checks if not c[1]]
 for name, ok, detail in checks:
     print("%s %s %s" % ("PASS" if ok else "FAIL", name, ("— " + detail) if detail else ""))
