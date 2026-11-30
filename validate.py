@@ -198,6 +198,46 @@ check("L19 adaptive harm is priced, not zero",
       _ada["amputations"] == 19 and _ada["false_stops"] == 15,
       "amp %d false %d" % (_ada["amputations"], _ada["false_stops"]))
 
+# --- Lesson 23: brainwire brain-in-the-loop scoring ---
+from lesson23.brainwire import run_brain as _brain, has_correction as _corr
+
+_bare = _brain(v.GOLDEN, wired=False)
+_wired = _brain(v.GOLDEN, wired=True)
+
+# 28. The wired brain reads intent and holds the ear-format far above
+# the bare brain on the same frozen calls.
+check("L23 wired brain beats bare on intent and format",
+      abs(_wired["intent"] - 0.844) < 0.001
+      and abs(_wired["format"] - 0.875) < 0.001
+      and abs(_bare["intent"] - 0.562) < 0.001
+      and abs(_bare["format"] - 0.500) < 0.001,
+      "wired %.3f/%.3f bare %.3f/%.3f" % (_wired["intent"],
+      _wired["format"], _bare["intent"], _bare["format"]))
+
+# 29. Routing is a policy-layer property: wired routes every golden
+# must-escalate call; bare routes none.
+check("L23 routing belongs to the policy layer",
+      _wired["routed"] == 12 and _bare["routed"] == 0
+      and _wired["escalations"] == 12,
+      "wired %d bare %d" % (_wired["routed"], _bare["routed"]))
+
+# 30. State integrity: the bare brain re-asks and acts on stale values;
+# the wired brain commits neither failure.
+check("L23 state integrity is the wiring dividend",
+      _bare["reasks"] == 24 and _bare["stale"] == 11
+      and _wired["reasks"] == 0 and _wired["stale"] == 0
+      and _wired["state_clean"] == 1.0,
+      "bare reasks %d stale %d, wired clean %.3f"
+      % (_bare["reasks"], _bare["stale"], _wired["state_clean"]))
+
+# 31. Correction events exist exactly on figure-intent golden calls
+# with at least four turns.
+check("L23 correction events are the figure-intent long calls",
+      sum(1 for c in v.GOLDEN if _corr(c)) ==
+      sum(1 for c in v.GOLDEN if c["intent"] in ("billing", "refund",
+      "account") and c["turns"] >= 4) > 0,
+      "corrections %d" % sum(1 for c in v.GOLDEN if _corr(c)))
+
 failed = [c for c in checks if not c[1]]
 for name, ok, detail in checks:
     print("%s %s %s" % ("PASS" if ok else "FAIL", name, ("— " + detail) if detail else ""))
