@@ -238,6 +238,49 @@ check("L23 correction events are the figure-intent long calls",
       "account") and c["turns"] >= 4) > 0,
       "corrections %d" % sum(1 for c in v.GOLDEN if _corr(c)))
 
+
+# --- Lesson 27: voicecast casting screen ---
+from lesson27.voicecast import screen as _screen, line_for as _line
+
+_g = {name: _screen(name, v.GOLDEN) for name in
+      ("Studio Bright", "Narrator Deep", "Desk Calm", "Rapid Light")}
+_hb = _screen("Desk Calm", v.HELD_BACK)
+_hb_r = _screen("Rapid Light", v.HELD_BACK)
+
+# 32. Desk Calm wins the golden screen on comprehension and figures.
+check("L27 Desk Calm wins the casting screen",
+      abs(_g["Desk Calm"]["comp"] - 0.875) < 0.001
+      and abs(_g["Desk Calm"]["figures"] - 0.833) < 0.001
+      and all(_g["Desk Calm"]["comp"] >= _g[o]["comp"] for o in _g),
+      "calm comp %.3f figures %.3f" % (_g["Desk Calm"]["comp"],
+                                       _g["Desk Calm"]["figures"]))
+
+# 33. The studio favourite's figures collapse under band + noise.
+check("L27 Studio Bright fails the figure screen",
+      _g["Studio Bright"]["figures"] < 0.5
+      and _g["Studio Bright"]["comp"] > _g["Studio Bright"]["figures"],
+      "bright figures %.3f comp %.3f" % (_g["Studio Bright"]["figures"],
+                                         _g["Studio Bright"]["comp"]))
+
+# 34. Car survival belongs to the cast voice; the cheap voice's
+# held-back car shimmer comes with collapsed figures.
+check("L27 car survival and the cheap voice's price",
+      _g["Desk Calm"]["car"] >= 0.8 and abs(_hb["car"] - 0.875) < 0.001
+      and abs(_hb_r["figures"] - 0.250) < 0.001,
+      "calm car %.3f / %.3f, rapid hb figures %.3f"
+      % (_g["Desk Calm"]["car"], _hb["car"], _hb_r["figures"]))
+
+# 35. Every golden call contributes exactly one typed audition line;
+# figure lines are the billing, refund and account calls.
+check("L27 audition lines cover the golden calls",
+      all(_line(c) in ("figure", "warning", "instruction", "comfort")
+          for c in v.GOLDEN)
+      and sum(1 for c in v.GOLDEN if _line(c) == "figure") ==
+      sum(1 for c in v.GOLDEN if c["intent"] in ("billing", "refund",
+      "account")) == 24,
+      "figure lines %d" % sum(1 for c in v.GOLDEN
+                              if _line(c) == "figure"))
+
 failed = [c for c in checks if not c[1]]
 for name, ok, detail in checks:
     print("%s %s %s" % ("PASS" if ok else "FAIL", name, ("— " + detail) if detail else ""))
