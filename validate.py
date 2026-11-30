@@ -123,6 +123,47 @@ check("L11 overlap discipline",
       and dict((n, s) for n, _b, s, _t in STAGES)["recognition settle"] == 0,
       str([(n, b, s) for n, b, s, _t in STAGES]))
 
+
+# ---- Lesson 15: asrbench (recognition measured per noise profile) ----
+from lesson15.asrbench import PLAIN, HARDENED, bench
+from voicecommon import NOISE_PROFILES as _NP
+
+_plain_rows = bench(v.GOLDEN, PLAIN)
+_hard_rows = bench(v.GOLDEN, HARDENED)
+
+# 20. The per-profile split accounts for every golden call exactly once.
+check("L15 profiles split the golden set",
+      sum(r["total"] for r in _plain_rows.values()) == 64
+      and all(r["total"] == 16 for r in _plain_rows.values()),
+      str({p: r["total"] for p, r in _plain_rows.items()}))
+
+# 21. The plain bench's measured story: blended 0.672, worst class car.
+_got = sum(r["heard"] for r in _plain_rows.values())
+_worst = min(_NP, key=lambda p: _plain_rows[p]["heard"] / _plain_rows[p]["total"])
+check("L15 plain bench measured story",
+      round(_got / 64, 3) == 0.672 and _worst == "car"
+      and _plain_rows["car"]["heard"] == 8,
+      "blended %.3f worst %s car %d/16" % (_got / 64, _worst,
+                                           _plain_rows["car"]["heard"]))
+
+# 22. Hardening never hurts a profile and lifts the worst class most:
+# car and kitchen each gain exactly 5 heard calls of 16 (+0.312).
+check("L15 hardening lifts the worst classes",
+      all(_hard_rows[p]["heard"] >= _plain_rows[p]["heard"] for p in _NP)
+      and _hard_rows["car"]["heard"] - _plain_rows["car"]["heard"] == 5
+      and _hard_rows["kitchen"]["heard"] - _plain_rows["kitchen"]["heard"] == 5,
+      str({p: (_plain_rows[p]["heard"], _hard_rows[p]["heard"]) for p in _NP}))
+
+# 23. Escalation signals are scarcer than intents under noise: in the
+# plain bench the car profile keeps fewer signals than it hears intents
+# proportionally (1/3 kept vs 8/16 heard).
+check("L15 escalation signals are the first casualty",
+      _plain_rows["car"]["kept"] == 1 and _plain_rows["car"]["esc"] == 3
+      and _hard_rows["car"]["kept"] == 2,
+      "plain car kept %d/%d, hardened %d/%d" % (_plain_rows["car"]["kept"],
+      _plain_rows["car"]["esc"], _hard_rows["car"]["kept"],
+      _hard_rows["car"]["esc"]))
+
 failed = [c for c in checks if not c[1]]
 for name, ok, detail in checks:
     print("%s %s %s" % ("PASS" if ok else "FAIL", name, ("— " + detail) if detail else ""))
