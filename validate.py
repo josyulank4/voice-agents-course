@@ -98,6 +98,31 @@ check("L7 disclosure invisible to the rubric",
       (_disc["containment"], _disc["escalations_routed"],
        _disc["mean_gap_ms"]) == (0.135, 0, 2400), str(_disc))
 
+# ---- Lesson 11: pipebuild (the pipeline as a stage table) ----
+from lesson11.pipebuild import STAGES, felt_gap
+
+# 16. The batch column sums to the legacy anchor: 2,400 ms.
+check("L11 batch stages sum to 2400", felt_gap("batch") == 2400,
+      str(felt_gap("batch")))
+
+# 17. The streaming column sums to the engineered anchor: 750 ms.
+check("L11 streaming stages sum to 750", felt_gap("streaming") == 750,
+      str(felt_gap("streaming")))
+
+# 18. The stage model agrees with the rubric on the golden calls.
+check("L11 stage model agrees with rubric",
+      felt_gap("batch") == legacy["mean_gap_ms"]
+      and felt_gap("streaming") == eng["mean_gap_ms"],
+      "%d/%d vs %d/%d" % (felt_gap("batch"), felt_gap("streaming"),
+                          legacy["mean_gap_ms"], eng["mean_gap_ms"]))
+
+# 19. Overlap discipline: no negative stage, recognition fully overlapped
+# under streaming, and streaming never costs more than batch per stage.
+check("L11 overlap discipline",
+      all(b >= 0 and s >= 0 and s <= b for _n, b, s, _t in STAGES)
+      and dict((n, s) for n, _b, s, _t in STAGES)["recognition settle"] == 0,
+      str([(n, b, s) for n, b, s, _t in STAGES]))
+
 failed = [c for c in checks if not c[1]]
 for name, ok, detail in checks:
     print("%s %s %s" % ("PASS" if ok else "FAIL", name, ("— " + detail) if detail else ""))
