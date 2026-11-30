@@ -281,6 +281,42 @@ check("L27 audition lines cover the golden calls",
       "figure lines %d" % sum(1 for c in v.GOLDEN
                               if _line(c) == "figure"))
 
+
+# --- Lesson 31: latencylab pipeline profile ---
+from lesson31.latencylab import profile as _profile, mean as _lmean, \
+    p95 as _p95, BUDGET_P95 as _BUDGET
+
+_ab_s, _ab_t = _profile(v.GOLDEN, "AS-BUILT")
+_tn_s, _tn_t = _profile(v.GOLDEN, "TUNED")
+_st_s, _st_t = _profile(v.GOLDEN, "STREAMED")
+_hb_s, _hb_t = _profile(v.HELD_BACK, "STREAMED")
+
+# 36. The as-built pipeline reproduces Lesson 11's batch gap.
+check("L31 as-built gap matches the batch pipeline",
+      abs(_lmean(_ab_t) - 2404) < 1 and _p95(_ab_t) > 2600,
+      "as-built mean %.0f p95 %.0f" % (_lmean(_ab_t), _p95(_ab_t)))
+
+# 37. The timestamps indict the brain and the endpoint wait;
+# the network, the stage everyone blamed, is the smallest line.
+check("L31 profile indicts brain and endpoint, not network",
+      _lmean(_ab_s["brain"]) > _lmean(_ab_s["endpoint"])
+      > _lmean(_ab_s["network"]) * 4,
+      "brain %.0f endpoint %.0f network %.0f"
+      % (_lmean(_ab_s["brain"]), _lmean(_ab_s["endpoint"]),
+         _lmean(_ab_s["network"])))
+
+# 38. Honest cuts shave the gap but leave the p95 over twice the budget.
+check("L31 tuned cuts still miss the budget",
+      _lmean(_tn_t) < _lmean(_ab_t) and _p95(_tn_t) > 2 * _BUDGET,
+      "tuned mean %.0f p95 %.0f vs budget %d"
+      % (_lmean(_tn_t), _p95(_tn_t), _BUDGET))
+
+# 39. Streaming meets the 750 ms budget at the p95, golden and held-back.
+check("L31 streamed pipeline meets the budget at p95",
+      _p95(_st_t) <= _BUDGET and _p95(_hb_t) <= _BUDGET,
+      "streamed p95 golden %.0f held-back %.0f budget %d"
+      % (_p95(_st_t), _p95(_hb_t), _BUDGET))
+
 failed = [c for c in checks if not c[1]]
 for name, ok, detail in checks:
     print("%s %s %s" % ("PASS" if ok else "FAIL", name, ("— " + detail) if detail else ""))
