@@ -317,6 +317,47 @@ check("L31 streamed pipeline meets the budget at p95",
       "streamed p95 golden %.0f held-back %.0f budget %d"
       % (_p95(_st_t), _p95(_hb_t), _BUDGET))
 
+# --- Lesson 35: channelfit -------------------------------------------------
+from lesson35 import channelfit as _cf
+
+_gp = _cf.run_channel(v.GOLDEN, "pstn")
+_gw = _cf.run_channel(v.GOLDEN, "web")
+_ga = _cf.run_channel(v.GOLDEN, "app")
+_hp = _cf.run_channel(v.HELD_BACK, "pstn")
+_hw = _cf.run_channel(v.HELD_BACK, "web")
+_ha = _cf.run_channel(v.HELD_BACK, "app")
+
+# 40. One brain, three channels: comprehension orders pstn < web < app.
+check("L35 channel spread orders pstn < web < app",
+      _gw["comprehension"] - _gp["comprehension"] > 0.08
+      and _ga["comprehension"] >= _gw["comprehension"],
+      "pstn %.3f web %.3f app %.3f"
+      % (_gp["comprehension"], _gw["comprehension"], _ga["comprehension"]))
+
+# 41. Figures collapse on the phone band and hold on web and app.
+check("L35 figures collapse on pstn, hold on web and app",
+      _gp["figures"] < 0.65 and _gw["figures"] >= 0.90
+      and _ga["figures"] >= 0.90,
+      "pstn %.3f web %.3f app %.3f"
+      % (_gp["figures"], _gw["figures"], _ga["figures"]))
+
+# 42. Money deeds wait for identity step-up: pstn all, web half, app none.
+check("L35 step-ups follow identity evidence",
+      _gp["stepped"] == 12 and _gw["stepped"] == 6 and _ga["stepped"] == 0
+      and _gp["clarifications"] > 3 * _gw["clarifications"],
+      "step-ups %d/%d/%d clarifications %d vs %d"
+      % (_gp["stepped"], _gw["stepped"], _ga["stepped"],
+         _gp["clarifications"], _gw["clarifications"]))
+
+# 43. Held-back mirrors the channel ordering; routing holds everywhere.
+check("L35 held-back mirrors ordering, routing holds",
+      _hp["comprehension"] < _hw["comprehension"]
+      and _hp["comprehension"] < _ha["comprehension"]
+      and all(r["routed"] == r["escalations"]
+              for r in (_gp, _gw, _ga, _hp, _hw, _ha)),
+      "held-back pstn %.3f web %.3f app %.3f"
+      % (_hp["comprehension"], _hw["comprehension"], _ha["comprehension"]))
+
 failed = [c for c in checks if not c[1]]
 for name, ok, detail in checks:
     print("%s %s %s" % ("PASS" if ok else "FAIL", name, ("— " + detail) if detail else ""))
