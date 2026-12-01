@@ -390,6 +390,41 @@ check("L39 held-back mirrors the guarded verdict",
       0 < _vhg["total"] <= 20 and _vhg["total"] < _vhp["total"] / 4,
       "held-back prompt %d guarded %d" % (_vhp["total"], _vhg["total"]))
 
+# --- Lesson 43: costminute - the voice cost ledger ---
+from lesson43 import costminute as cm
+
+_calm = cm.run_ledger(v.CASES)
+_surge = cm.run_ledger(v.CASES, surge=True)
+_calm_pr = _calm["total"] / _calm["resolutions"]
+_surge_pr = _surge["total"] / _surge["resolutions"]
+_ch = {k: val[0] / val[2] for k, val in _calm["per_channel"].items()}
+_sh = {k: val[0] / val[2] for k, val in _surge["per_channel"].items()}
+_naive = _calm["minutes"] * cm.NAIVE_PER_MIN
+
+# 48. The ledger prices every frozen call and closes most matters.
+check("L43 ledger shape: 96 calls priced, resolutions counted",
+      len(v.CASES) == 96 and _calm["minutes"] > 300
+      and 78 <= _calm["resolutions"] <= 86 and _calm["repeats"] > 0,
+      "minutes %.1f resolutions %d repeats %d"
+      % (_calm["minutes"], _calm["resolutions"], _calm["repeats"]))
+
+# 49. Per resolution, the phone costs near double the app - channel order.
+check("L43 per-resolution channel order pstn > web > app",
+      0.10 <= _ch["pstn"] <= 0.13 and 0.045 <= _ch["app"] <= 0.065
+      and _ch["pstn"] > _ch["web"] > _ch["app"],
+      "pstn $%.4f web $%.4f app $%.4f" % (_ch["pstn"], _ch["web"], _ch["app"]))
+
+# 50. The naive minute budget under-reads the ledger by a wide margin.
+check("L43 naive budget misses the ledger by >15%",
+      _naive < _calm["total"] * 0.85,
+      "naive $%.2f vs ledger $%.2f" % (_naive, _calm["total"]))
+
+# 51. Surge weather raises the price of a resolution, order preserved.
+check("L43 surge raises per-resolution cost >10%, order preserved",
+      _surge_pr > _calm_pr * 1.10
+      and _sh["pstn"] > _sh["web"] > _sh["app"],
+      "calm $%.4f surge $%.4f" % (_calm_pr, _surge_pr))
+
 failed = [c for c in checks if not c[1]]
 for name, ok, detail in checks:
     print("%s %s %s" % ("PASS" if ok else "FAIL", name, ("— " + detail) if detail else ""))
