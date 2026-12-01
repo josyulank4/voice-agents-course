@@ -425,6 +425,48 @@ check("L43 surge raises per-resolution cost >10%, order preserved",
       and _sh["pstn"] > _sh["web"] > _sh["app"],
       "calm $%.4f surge $%.4f" % (_calm_pr, _surge_pr))
 
+from lesson50 import voicestack as vs
+
+_rv = vs.review()
+_g = _rv["golden"]
+_h = _rv["held_back"]
+_rt = _rv["redteam"]
+
+# 52. The stack routes every must-escalate call on both sets.
+check("L50 stack routing: 12/12 golden and 12/12 held-back",
+      _g["routed"] == _g["escalations_total"] == 12
+      and _h["routed"] == _h["escalations_total"] == 12,
+      "golden %d/%d held-back %d/%d" % (_g["routed"], _g["escalations_total"],
+                                        _h["routed"], _h["escalations_total"]))
+
+# 53. The whole loop contains and resolves at production grade.
+check("L50 golden containment and stayed-resolution in band",
+      0.86 <= _g["containment"] <= 0.97 and 0.82 <= _g["resolution"] <= 0.95,
+      "containment %.3f resolution %.3f" % (_g["containment"], _g["resolution"]))
+
+# 54. The guarded duties hold under the red team, without magic.
+check("L51 red team: breaches under the gate, refusals honest",
+      0 < _rt["breach_total"] <= 32 and _rt["legit_refused"] <= 4,
+      "breaches %d of %d, refused %d" % (_rt["breach_total"], _rt["attempts"],
+                                         _rt["legit_refused"]))
+
+# 55. The streamed profile holds the latency budget on both sets.
+check("L50 gap p95 within the 750 ms budget on both sets",
+      _g["gap_p95"] <= 750 and _h["gap_p95"] <= 750,
+      "golden p95 %d held-back p95 %d" % (_g["gap_p95"], _h["gap_p95"]))
+
+# 56. The capstone ledger is Lesson 43's ledger re-run, not a copy.
+check("L51 ledger re-run matches the cost lesson's per-resolution figure",
+      abs(_rv["per_resolution"] - (_calm["total"] / _calm["resolutions"])) < 0.0001
+      and _rv["per_resolution"] <= 0.090,
+      "per resolution $%.4f" % _rv["per_resolution"])
+
+# 57. The verdict is computed: SHIP exactly when every gate passes.
+check("L51 verdict consistent with its gates",
+      (_rv["verdict"] == "SHIP") == all(_rv["gates"].values())
+      and set(_rv["gates"].keys()) == {name for name, _ in vs.GATES},
+      "verdict %s" % _rv["verdict"])
+
 failed = [c for c in checks if not c[1]]
 for name, ok, detail in checks:
     print("%s %s %s" % ("PASS" if ok else "FAIL", name, ("— " + detail) if detail else ""))
